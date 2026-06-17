@@ -1,0 +1,1696 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DoseCare — Automatización de blísteres desde recetas digitales</title>
+  <meta name="description" content="DoseCare automatiza la interpretación de recetas digitales validadas y genera la representación visual del blíster semanal para farmacias." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+  <style>
+    /* ─── TOKENS ─────────────────────────────────────────────────── */
+    :root {
+      --navy:        #1A1A2E;
+      --navy-mid:    #222240;
+      --navy-light:  #2E2E50;
+      --green:       #2B9E6E;
+      --green-dark:  #22885C;
+      --green-light: #3DB882;
+      --green-bg:    #EBF7F2;
+      --white:       #FFFFFF;
+      --off-white:   #F7F8FA;
+      --gray-50:     #F3F4F6;
+      --gray-100:    #E8EAED;
+      --gray-300:    #C1C7D0;
+      --gray-500:    #6B7280;
+      --gray-700:    #374151;
+      --gray-900:    #111827;
+
+      --font-display: 'DM Sans', sans-serif;
+      --font-body:    'Inter', sans-serif;
+
+      --radius-sm:  6px;
+      --radius-md:  12px;
+      --radius-lg:  20px;
+      --radius-xl:  28px;
+
+      --shadow-card: 0 1px 3px rgba(0,0,0,.06), 0 4px 16px rgba(0,0,0,.08);
+      --shadow-pop:  0 8px 40px rgba(0,0,0,.14);
+    }
+
+    /* ─── RESET ──────────────────────────────────────────────────── */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html { scroll-behavior: smooth; font-size: 16px; }
+    body {
+      font-family: var(--font-body);
+      color: var(--gray-700);
+      background: var(--white);
+      line-height: 1.6;
+      -webkit-font-smoothing: antialiased;
+    }
+    img { display: block; max-width: 100%; }
+    a { color: inherit; text-decoration: none; }
+    ul { list-style: none; }
+
+    /* ─── UTILITIES ──────────────────────────────────────────────── */
+    .container {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 0 24px;
+    }
+    .section-label {
+      display: inline-block;
+      font-family: var(--font-body);
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: .12em;
+      text-transform: uppercase;
+      color: var(--green);
+      background: var(--green-bg);
+      padding: 4px 12px;
+      border-radius: 100px;
+      margin-bottom: 16px;
+    }
+    .section-title {
+      font-family: var(--font-display);
+      font-size: clamp(26px, 3vw, 38px);
+      font-weight: 700;
+      color: var(--navy);
+      line-height: 1.2;
+    }
+    .section-sub {
+      font-size: 17px;
+      color: var(--gray-500);
+      line-height: 1.65;
+      max-width: 560px;
+    }
+    .btn-primary {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background: var(--green);
+      color: var(--white);
+      font-family: var(--font-body);
+      font-size: 15px;
+      font-weight: 600;
+      padding: 13px 26px;
+      border-radius: var(--radius-md);
+      border: none;
+      cursor: pointer;
+      transition: background .2s, transform .15s, box-shadow .2s;
+      box-shadow: 0 2px 10px rgba(43,158,110,.3);
+    }
+    .btn-primary:hover {
+      background: var(--green-dark);
+      transform: translateY(-1px);
+      box-shadow: 0 4px 18px rgba(43,158,110,.4);
+    }
+    .btn-outline {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background: transparent;
+      color: var(--navy);
+      font-family: var(--font-body);
+      font-size: 15px;
+      font-weight: 600;
+      padding: 13px 26px;
+      border-radius: var(--radius-md);
+      border: 1.5px solid var(--gray-300);
+      cursor: pointer;
+      transition: border-color .2s, color .2s, transform .15s;
+    }
+    .btn-outline:hover {
+      border-color: var(--green);
+      color: var(--green);
+      transform: translateY(-1px);
+    }
+
+    /* ─── NAVBAR ─────────────────────────────────────────────────── */
+    .navbar {
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      background: rgba(255,255,255,.95);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--gray-100);
+    }
+    .navbar__inner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      height: 64px;
+    }
+    .logo {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-family: var(--font-display);
+      font-size: 22px;
+      font-weight: 700;
+      color: var(--navy);
+    }
+    .logo__dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: var(--green);
+      flex-shrink: 0;
+    }
+    .nav-links {
+      display: flex;
+      align-items: center;
+      gap: 32px;
+    }
+    .nav-links a {
+      font-size: 14px;
+      font-weight: 500;
+      color: var(--gray-500);
+      transition: color .2s;
+    }
+    .nav-links a:hover { color: var(--navy); }
+    .navbar__cta { display: flex; gap: 10px; align-items: center; }
+    .hamburger {
+      display: none;
+      flex-direction: column;
+      gap: 5px;
+      background: none;
+      border: none;
+      cursor: pointer;
+      padding: 4px;
+    }
+    .hamburger span {
+      display: block;
+      width: 22px;
+      height: 2px;
+      background: var(--navy);
+      border-radius: 2px;
+      transition: all .3s;
+    }
+
+    /* ─── HERO ───────────────────────────────────────────────────── */
+    .hero {
+      background: var(--navy);
+      padding: 96px 0 80px;
+      position: relative;
+      overflow: hidden;
+    }
+    /* subtle grid texture */
+    .hero::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background-image:
+        linear-gradient(rgba(43,158,110,.07) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(43,158,110,.07) 1px, transparent 1px);
+      background-size: 48px 48px;
+      pointer-events: none;
+    }
+    .hero::after {
+      content: '';
+      position: absolute;
+      top: -120px; right: -80px;
+      width: 520px; height: 520px;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(43,158,110,.18) 0%, transparent 70%);
+      pointer-events: none;
+    }
+    .hero__inner {
+      position: relative;
+      z-index: 2;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 64px;
+      align-items: center;
+    }
+    .hero__eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background: rgba(43,158,110,.15);
+      border: 1px solid rgba(43,158,110,.3);
+      color: var(--green-light);
+      font-size: 12px;
+      font-weight: 600;
+      letter-spacing: .08em;
+      text-transform: uppercase;
+      padding: 5px 14px;
+      border-radius: 100px;
+      margin-bottom: 24px;
+    }
+    .hero__eyebrow::before {
+      content: '';
+      width: 6px; height: 6px;
+      border-radius: 50%;
+      background: var(--green-light);
+      animation: pulse 2s infinite;
+    }
+    @keyframes pulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50%       { opacity: .5; transform: scale(1.4); }
+    }
+    .hero__title {
+      font-family: var(--font-display);
+      font-size: clamp(32px, 4vw, 52px);
+      font-weight: 700;
+      color: var(--white);
+      line-height: 1.12;
+      margin-bottom: 20px;
+      letter-spacing: -.02em;
+    }
+    .hero__title em {
+      font-style: normal;
+      color: var(--green-light);
+    }
+    .hero__sub {
+      font-size: 17px;
+      color: rgba(255,255,255,.65);
+      line-height: 1.7;
+      margin-bottom: 36px;
+      max-width: 460px;
+    }
+    .hero__actions { display: flex; gap: 12px; flex-wrap: wrap; }
+    .hero__actions .btn-outline {
+      color: rgba(255,255,255,.85);
+      border-color: rgba(255,255,255,.25);
+    }
+    .hero__actions .btn-outline:hover {
+      border-color: var(--green-light);
+      color: var(--green-light);
+    }
+    .hero__trust {
+      display: flex;
+      align-items: center;
+      gap: 20px;
+      margin-top: 40px;
+      flex-wrap: wrap;
+    }
+    .hero__trust-item {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 13px;
+      color: rgba(255,255,255,.5);
+    }
+    .hero__trust-item svg { color: var(--green-light); flex-shrink: 0; }
+
+    /* ─── Hero mockup ────────────────────────────────────────────── */
+    .hero__visual { position: relative; }
+    .mockup-card {
+      background: rgba(255,255,255,.06);
+      border: 1px solid rgba(255,255,255,.1);
+      border-radius: var(--radius-xl);
+      padding: 24px;
+      backdrop-filter: blur(8px);
+    }
+    .mockup-topbar {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 20px;
+      padding-bottom: 16px;
+      border-bottom: 1px solid rgba(255,255,255,.08);
+    }
+    .mockup-dot { width: 10px; height: 10px; border-radius: 50%; }
+    .mockup-topbar-title {
+      margin-left: 6px;
+      font-size: 13px;
+      font-weight: 600;
+      color: rgba(255,255,255,.7);
+    }
+    .mockup-status {
+      margin-left: auto;
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--green-light);
+      background: rgba(43,158,110,.2);
+      padding: 3px 10px;
+      border-radius: 100px;
+    }
+    /* Blister grid */
+    .blister-label {
+      font-size: 11px;
+      font-weight: 600;
+      color: rgba(255,255,255,.4);
+      letter-spacing: .08em;
+      text-transform: uppercase;
+      margin-bottom: 12px;
+    }
+    .blister-grid {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      gap: 6px;
+      margin-bottom: 20px;
+    }
+    .blister-day { text-align: center; }
+    .blister-day-label {
+      font-size: 10px;
+      font-weight: 600;
+      color: rgba(255,255,255,.35);
+      margin-bottom: 6px;
+    }
+    .blister-slot {
+      aspect-ratio: 1;
+      border-radius: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 9px;
+      font-weight: 700;
+      margin-bottom: 4px;
+      transition: transform .15s;
+    }
+    .blister-slot:hover { transform: scale(1.08); }
+    .slot-am  { background: rgba(43,158,110,.35); border: 1px solid rgba(43,158,110,.5); color: var(--green-light); }
+    .slot-pm  { background: rgba(59,130,246,.25); border: 1px solid rgba(59,130,246,.4); color: #7DD3FA; }
+    .slot-noc { background: rgba(168,85,247,.2); border: 1px solid rgba(168,85,247,.35); color: #D8B4FE; }
+    .slot-empty { background: rgba(255,255,255,.04); border: 1px dashed rgba(255,255,255,.1); }
+    .blister-legend {
+      display: flex;
+      gap: 14px;
+      flex-wrap: wrap;
+    }
+    .legend-item {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 11px;
+      color: rgba(255,255,255,.45);
+    }
+    .legend-dot {
+      width: 8px; height: 8px;
+      border-radius: 2px;
+    }
+    /* Recipe pill */
+    .mockup-recipe {
+      background: rgba(255,255,255,.05);
+      border: 1px solid rgba(255,255,255,.08);
+      border-radius: var(--radius-md);
+      padding: 14px 16px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-top: 16px;
+    }
+    .recipe-icon {
+      width: 36px; height: 36px;
+      border-radius: 8px;
+      background: rgba(43,158,110,.2);
+      display: flex; align-items: center; justify-content: center;
+      flex-shrink: 0;
+    }
+    .recipe-info { flex: 1; }
+    .recipe-name { font-size: 13px; font-weight: 600; color: rgba(255,255,255,.85); }
+    .recipe-detail { font-size: 11px; color: rgba(255,255,255,.4); margin-top: 2px; }
+    .recipe-badge {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--green-light);
+      background: rgba(43,158,110,.18);
+      padding: 3px 10px;
+      border-radius: 100px;
+      white-space: nowrap;
+    }
+
+    /* ─── STATS BAR ──────────────────────────────────────────────── */
+    .stats-bar {
+      background: var(--navy-mid);
+      padding: 0;
+      border-top: 1px solid rgba(255,255,255,.05);
+    }
+    .stats-bar__inner {
+      display: flex;
+      divide-x: 1px solid rgba(255,255,255,.06);
+    }
+    .stat-item {
+      flex: 1;
+      padding: 28px 24px;
+      text-align: center;
+      border-right: 1px solid rgba(255,255,255,.05);
+    }
+    .stat-item:last-child { border-right: none; }
+    .stat-number {
+      font-family: var(--font-display);
+      font-size: 34px;
+      font-weight: 700;
+      color: var(--green-light);
+      line-height: 1;
+    }
+    .stat-label {
+      font-size: 13px;
+      color: rgba(255,255,255,.45);
+      margin-top: 6px;
+    }
+
+    /* ─── SECCIÓN PROBLEMA ───────────────────────────────────────── */
+    .section-problem {
+      padding: 96px 0;
+      background: var(--white);
+    }
+    .problem__header {
+      text-align: center;
+      margin-bottom: 56px;
+    }
+    .problem__header .section-sub {
+      margin: 16px auto 0;
+    }
+    .problems-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 20px;
+    }
+    .problem-card {
+      background: var(--off-white);
+      border: 1px solid var(--gray-100);
+      border-radius: var(--radius-lg);
+      padding: 28px 24px;
+      transition: box-shadow .2s, border-color .2s;
+    }
+    .problem-card:hover {
+      box-shadow: var(--shadow-card);
+      border-color: var(--gray-300);
+    }
+    .problem-icon {
+      width: 44px; height: 44px;
+      border-radius: 10px;
+      background: #FEF2F2;
+      display: flex; align-items: center; justify-content: center;
+      margin-bottom: 16px;
+      font-size: 20px;
+    }
+    .problem-card h3 {
+      font-family: var(--font-display);
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--navy);
+      margin-bottom: 8px;
+    }
+    .problem-card p {
+      font-size: 14px;
+      color: var(--gray-500);
+      line-height: 1.6;
+    }
+
+    /* ─── CÓMO FUNCIONA ──────────────────────────────────────────── */
+    .section-how {
+      padding: 96px 0;
+      background: var(--off-white);
+    }
+    .how__header { margin-bottom: 60px; }
+    .steps-track {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      gap: 0;
+    }
+    .step-row {
+      display: grid;
+      grid-template-columns: 56px 1fr;
+      gap: 0 28px;
+      position: relative;
+    }
+    .step-aside {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+    .step-number {
+      width: 48px; height: 48px;
+      border-radius: 50%;
+      background: var(--navy);
+      color: var(--white);
+      font-family: var(--font-display);
+      font-size: 16px;
+      font-weight: 700;
+      display: flex; align-items: center; justify-content: center;
+      flex-shrink: 0;
+      position: relative;
+      z-index: 1;
+    }
+    .step-number.active {
+      background: var(--green);
+      box-shadow: 0 0 0 6px rgba(43,158,110,.15);
+    }
+    .step-line {
+      flex: 1;
+      width: 2px;
+      background: var(--gray-100);
+      margin: 4px 0;
+      min-height: 40px;
+    }
+    .step-row:last-child .step-line { display: none; }
+    .step-body {
+      padding: 0 0 44px;
+      padding-top: 8px;
+    }
+    .step-body h3 {
+      font-family: var(--font-display);
+      font-size: 18px;
+      font-weight: 700;
+      color: var(--navy);
+      margin-bottom: 8px;
+    }
+    .step-body p {
+      font-size: 15px;
+      color: var(--gray-500);
+      max-width: 520px;
+      line-height: 1.65;
+    }
+    .step-tag {
+      display: inline-block;
+      font-size: 11px;
+      font-weight: 600;
+      padding: 3px 10px;
+      border-radius: 100px;
+      margin-top: 10px;
+    }
+    .step-tag-auto { background: var(--green-bg); color: var(--green-dark); }
+    .step-tag-human { background: #EFF6FF; color: #3B82F6; }
+
+    /* ─── FUNCIONALIDADES ────────────────────────────────────────── */
+    .section-features {
+      padding: 96px 0;
+      background: var(--white);
+    }
+    .features__header { margin-bottom: 56px; }
+    .features-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+      gap: 20px;
+    }
+    .feature-card {
+      background: var(--white);
+      border: 1px solid var(--gray-100);
+      border-radius: var(--radius-lg);
+      padding: 28px 24px;
+      box-shadow: var(--shadow-card);
+      transition: transform .2s, box-shadow .2s;
+      position: relative;
+      overflow: hidden;
+    }
+    .feature-card::after {
+      content: '';
+      position: absolute;
+      top: 0; left: 0; right: 0;
+      height: 3px;
+      background: var(--green);
+      transform: scaleX(0);
+      transform-origin: left;
+      transition: transform .25s;
+    }
+    .feature-card:hover { transform: translateY(-3px); box-shadow: var(--shadow-pop); }
+    .feature-card:hover::after { transform: scaleX(1); }
+    .feature-icon {
+      width: 44px; height: 44px;
+      border-radius: 10px;
+      background: var(--green-bg);
+      display: flex; align-items: center; justify-content: center;
+      margin-bottom: 16px;
+      font-size: 20px;
+    }
+    .feature-card h3 {
+      font-family: var(--font-display);
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--navy);
+      margin-bottom: 8px;
+    }
+    .feature-card p {
+      font-size: 14px;
+      color: var(--gray-500);
+      line-height: 1.6;
+    }
+
+    /* ─── BENEFICIOS ─────────────────────────────────────────────── */
+    .section-benefits {
+      padding: 96px 0;
+      background: var(--navy);
+      position: relative;
+      overflow: hidden;
+    }
+    .section-benefits::before {
+      content: '';
+      position: absolute;
+      bottom: -100px; left: -100px;
+      width: 400px; height: 400px;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(43,158,110,.12) 0%, transparent 70%);
+      pointer-events: none;
+    }
+    .benefits__header {
+      margin-bottom: 56px;
+      position: relative; z-index: 1;
+    }
+    .benefits__header .section-title { color: var(--white); }
+    .benefits__header .section-sub { color: rgba(255,255,255,.55); }
+    .benefits-tabs {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 40px;
+      position: relative; z-index: 1;
+      flex-wrap: wrap;
+    }
+    .benefit-tab {
+      padding: 9px 20px;
+      border-radius: 100px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      border: 1.5px solid rgba(255,255,255,.15);
+      color: rgba(255,255,255,.55);
+      background: transparent;
+      transition: all .2s;
+    }
+    .benefit-tab.active,
+    .benefit-tab:hover {
+      background: var(--green);
+      border-color: var(--green);
+      color: var(--white);
+    }
+    .benefit-panel { display: none; }
+    .benefit-panel.active { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; }
+    .benefit-item {
+      background: rgba(255,255,255,.05);
+      border: 1px solid rgba(255,255,255,.08);
+      border-radius: var(--radius-md);
+      padding: 24px 22px;
+      display: flex;
+      gap: 14px;
+      align-items: flex-start;
+      transition: background .2s;
+    }
+    .benefit-item:hover { background: rgba(255,255,255,.08); }
+    .benefit-check {
+      width: 28px; height: 28px;
+      border-radius: 50%;
+      background: rgba(43,158,110,.25);
+      display: flex; align-items: center; justify-content: center;
+      flex-shrink: 0;
+      margin-top: 2px;
+    }
+    .benefit-check svg { color: var(--green-light); }
+    .benefit-item h4 {
+      font-family: var(--font-display);
+      font-size: 15px;
+      font-weight: 700;
+      color: rgba(255,255,255,.9);
+      margin-bottom: 4px;
+    }
+    .benefit-item p { font-size: 13px; color: rgba(255,255,255,.45); line-height: 1.55; }
+
+    /* ─── SEGURIDAD ──────────────────────────────────────────────── */
+    .section-security {
+      padding: 96px 0;
+      background: var(--white);
+    }
+    .security__inner {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 64px;
+      align-items: center;
+    }
+    .security__text .section-sub { margin-top: 16px; margin-bottom: 32px; }
+    .security-pillars {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+    }
+    .pillar {
+      background: var(--off-white);
+      border: 1px solid var(--gray-100);
+      border-radius: var(--radius-md);
+      padding: 18px 16px;
+    }
+    .pillar-icon {
+      font-size: 18px;
+      margin-bottom: 8px;
+    }
+    .pillar h4 {
+      font-family: var(--font-display);
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--navy);
+      margin-bottom: 4px;
+    }
+    .pillar p { font-size: 13px; color: var(--gray-500); }
+
+    /* Disclaimer box */
+    .disclaimer-box {
+      background: var(--green-bg);
+      border-left: 4px solid var(--green);
+      border-radius: 0 var(--radius-md) var(--radius-md) 0;
+      padding: 20px 24px;
+      margin-top: 32px;
+    }
+    .disclaimer-box p {
+      font-size: 15px;
+      color: var(--navy);
+      font-weight: 500;
+      line-height: 1.65;
+    }
+
+    /* Security visual side */
+    .security__visual {
+      background: var(--off-white);
+      border: 1px solid var(--gray-100);
+      border-radius: var(--radius-xl);
+      padding: 32px;
+    }
+    .flow-steps { display: flex; flex-direction: column; gap: 12px; }
+    .flow-step {
+      background: var(--white);
+      border: 1px solid var(--gray-100);
+      border-radius: var(--radius-md);
+      padding: 16px 18px;
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+    .flow-step-num {
+      width: 32px; height: 32px;
+      border-radius: 50%;
+      background: var(--navy);
+      color: var(--white);
+      font-size: 13px;
+      font-weight: 700;
+      display: flex; align-items: center; justify-content: center;
+      flex-shrink: 0;
+    }
+    .flow-step-num.green-bg { background: var(--green); }
+    .flow-step-content h5 {
+      font-family: var(--font-display);
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--navy);
+    }
+    .flow-step-content span {
+      font-size: 12px;
+      color: var(--gray-500);
+    }
+    .flow-step-badge {
+      margin-left: auto;
+      font-size: 11px;
+      font-weight: 600;
+      padding: 3px 10px;
+      border-radius: 100px;
+      white-space: nowrap;
+    }
+    .badge-auto { background: var(--green-bg); color: var(--green-dark); }
+    .badge-human { background: #EFF6FF; color: #3B82F6; }
+
+    /* ─── DEMO FORM ──────────────────────────────────────────────── */
+    .section-demo {
+      padding: 96px 0;
+      background: var(--off-white);
+    }
+    .demo__inner {
+      display: grid;
+      grid-template-columns: 1fr 1.3fr;
+      gap: 64px;
+      align-items: start;
+    }
+    .demo__left .section-sub { margin-top: 16px; margin-bottom: 32px; }
+    .demo-value-list { display: flex; flex-direction: column; gap: 12px; }
+    .demo-value-item {
+      display: flex;
+      gap: 12px;
+      align-items: flex-start;
+    }
+    .demo-value-icon {
+      width: 32px; height: 32px;
+      border-radius: 8px;
+      background: var(--green-bg);
+      display: flex; align-items: center; justify-content: center;
+      flex-shrink: 0;
+      font-size: 15px;
+    }
+    .demo-value-item p {
+      font-size: 15px;
+      color: var(--gray-700);
+      padding-top: 5px;
+    }
+
+    .form-card {
+      background: var(--white);
+      border: 1px solid var(--gray-100);
+      border-radius: var(--radius-xl);
+      padding: 36px 32px;
+      box-shadow: var(--shadow-card);
+    }
+    .form-card h3 {
+      font-family: var(--font-display);
+      font-size: 20px;
+      font-weight: 700;
+      color: var(--navy);
+      margin-bottom: 4px;
+    }
+    .form-card > p {
+      font-size: 14px;
+      color: var(--gray-500);
+      margin-bottom: 28px;
+    }
+    .form-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+    }
+    .form-group {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      margin-bottom: 16px;
+    }
+    .form-group label {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--gray-700);
+    }
+    .form-group input,
+    .form-group select,
+    .form-group textarea {
+      width: 100%;
+      padding: 11px 14px;
+      font-family: var(--font-body);
+      font-size: 14px;
+      color: var(--gray-900);
+      background: var(--off-white);
+      border: 1.5px solid var(--gray-100);
+      border-radius: var(--radius-sm);
+      outline: none;
+      transition: border-color .2s, box-shadow .2s;
+    }
+    .form-group input:focus,
+    .form-group select:focus,
+    .form-group textarea:focus {
+      border-color: var(--green);
+      box-shadow: 0 0 0 3px rgba(43,158,110,.1);
+      background: var(--white);
+    }
+    .form-group textarea { resize: vertical; min-height: 88px; }
+    .form-group select { appearance: none; cursor: pointer; }
+    .form-submit { width: 100%; margin-top: 8px; justify-content: center; padding: 15px; font-size: 16px; }
+
+    /* ─── FOOTER ─────────────────────────────────────────────────── */
+    .footer {
+      background: var(--navy);
+      padding: 56px 0 32px;
+    }
+    .footer__top {
+      display: grid;
+      grid-template-columns: 1.5fr 1fr 1fr;
+      gap: 48px;
+      padding-bottom: 40px;
+      border-bottom: 1px solid rgba(255,255,255,.07);
+      margin-bottom: 28px;
+    }
+    .footer__brand .logo { color: var(--white); margin-bottom: 14px; }
+    .footer__brand p { font-size: 14px; color: rgba(255,255,255,.45); line-height: 1.65; max-width: 260px; }
+    .footer__col h4 {
+      font-size: 13px;
+      font-weight: 700;
+      color: rgba(255,255,255,.7);
+      letter-spacing: .06em;
+      text-transform: uppercase;
+      margin-bottom: 16px;
+    }
+    .footer__col ul { display: flex; flex-direction: column; gap: 10px; }
+    .footer__col ul a {
+      font-size: 14px;
+      color: rgba(255,255,255,.45);
+      transition: color .2s;
+    }
+    .footer__col ul a:hover { color: var(--green-light); }
+    .footer__bottom {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+    .footer__legal {
+      font-size: 12px;
+      color: rgba(255,255,255,.3);
+      line-height: 1.6;
+      max-width: 540px;
+    }
+    .footer__copy { font-size: 12px; color: rgba(255,255,255,.25); white-space: nowrap; }
+
+    /* ─── MOBILE NAV MENU ────────────────────────────────────────── */
+    .mobile-menu {
+      display: none;
+      position: fixed;
+      inset: 0;
+      z-index: 200;
+      background: var(--white);
+      flex-direction: column;
+      padding: 24px;
+    }
+    .mobile-menu.open { display: flex; }
+    .mobile-menu__header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 40px; }
+    .mobile-menu__close { background: none; border: none; font-size: 24px; cursor: pointer; color: var(--navy); }
+    .mobile-menu ul { display: flex; flex-direction: column; gap: 28px; }
+    .mobile-menu ul a { font-size: 20px; font-weight: 600; color: var(--navy); }
+    .mobile-menu .btn-primary { margin-top: 40px; justify-content: center; padding: 16px; }
+
+    /* ─── RESPONSIVE ─────────────────────────────────────────────── */
+    @media (max-width: 900px) {
+      .nav-links, .navbar__cta .btn-outline { display: none; }
+      .hamburger { display: flex; }
+
+      .hero__inner { grid-template-columns: 1fr; gap: 48px; }
+      .hero__visual { order: -1; }
+      .stats-bar__inner { flex-wrap: wrap; }
+      .stat-item { min-width: 50%; border-right: none; border-bottom: 1px solid rgba(255,255,255,.05); }
+
+      .security__inner { grid-template-columns: 1fr; gap: 40px; }
+      .demo__inner { grid-template-columns: 1fr; gap: 40px; }
+      .footer__top { grid-template-columns: 1fr; gap: 32px; }
+      .footer__bottom { flex-direction: column; align-items: flex-start; }
+    }
+    @media (max-width: 640px) {
+      .hero { padding: 64px 0 56px; }
+      .section-problem, .section-how, .section-features,
+      .section-benefits, .section-security, .section-demo { padding: 64px 0; }
+      .form-row { grid-template-columns: 1fr; }
+      .security-pillars { grid-template-columns: 1fr; }
+      .benefits-tabs { gap: 6px; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- ─── NAVBAR ──────────────────────────────────────────────────── -->
+<nav class="navbar" role="navigation" aria-label="Navegación principal">
+  <div class="container">
+    <div class="navbar__inner">
+      <a href="#" class="logo" aria-label="DoseCare inicio">
+        <span class="logo__dot"></span>
+        DoseCare
+      </a>
+      <ul class="nav-links" role="list">
+        <li><a href="#como-funciona">Cómo funciona</a></li>
+        <li><a href="#funcionalidades">Funcionalidades</a></li>
+        <li><a href="#beneficios">Beneficios</a></li>
+        <li><a href="#seguridad">Seguridad</a></li>
+      </ul>
+      <div class="navbar__cta">
+        <a href="#demo" class="btn-outline" style="padding:10px 20px;font-size:14px;">Solicitar demo</a>
+      </div>
+      <button class="hamburger" aria-label="Menú" aria-expanded="false" id="hamburger-btn">
+        <span></span><span></span><span></span>
+      </button>
+    </div>
+  </div>
+</nav>
+
+<!-- Mobile menu -->
+<div class="mobile-menu" id="mobile-menu" role="dialog" aria-modal="true" aria-label="Menú móvil">
+  <div class="mobile-menu__header">
+    <a href="#" class="logo"><span class="logo__dot"></span>DoseCare</a>
+    <button class="mobile-menu__close" id="mobile-close-btn" aria-label="Cerrar menú">✕</button>
+  </div>
+  <ul>
+    <li><a href="#como-funciona" class="mobile-nav-link">Cómo funciona</a></li>
+    <li><a href="#funcionalidades" class="mobile-nav-link">Funcionalidades</a></li>
+    <li><a href="#beneficios" class="mobile-nav-link">Beneficios</a></li>
+    <li><a href="#seguridad" class="mobile-nav-link">Seguridad</a></li>
+  </ul>
+  <a href="#demo" class="btn-primary mobile-nav-link">Solicitar demo</a>
+</div>
+
+<!-- ─── HERO ─────────────────────────────────────────────────────── -->
+<section class="hero" aria-label="Presentación principal">
+  <div class="container">
+    <div class="hero__inner">
+      <div class="hero__content">
+        <div class="hero__eyebrow">Para farmacias y sistemas de salud</div>
+        <h1 class="hero__title">
+          Del blíster manual<br>a la <em>preparación guiada</em><br>en minutos.
+        </h1>
+        <p class="hero__sub">
+          DoseCare lee recetas electrónicas validadas, extrae automáticamente medicamentos, dosis y horarios, y genera la representación visual del blíster semanal para que el farmacéutico lo revise y apruebe.
+        </p>
+        <div class="hero__actions">
+          <a href="#demo" class="btn-primary">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+            Solicitar demo
+          </a>
+          <a href="#como-funciona" class="btn-outline">
+            Ver cómo funciona
+          </a>
+        </div>
+        <div class="hero__trust">
+          <div class="hero__trust-item">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>
+            Validación farmacéutica obligatoria
+          </div>
+          <div class="hero__trust-item">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>
+            Compatible con recetas electrónicas
+          </div>
+          <div class="hero__trust-item">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>
+            Trazabilidad completa
+          </div>
+        </div>
+      </div>
+
+      <!-- Hero mockup: blister visual -->
+      <div class="hero__visual" aria-hidden="true">
+        <div class="mockup-card">
+          <div class="mockup-topbar">
+            <span class="mockup-dot" style="background:#FF605C"></span>
+            <span class="mockup-dot" style="background:#FFBD44"></span>
+            <span class="mockup-dot" style="background:#00CA4E"></span>
+            <span class="mockup-topbar-title">Preparación de blíster — Semana 24</span>
+            <span class="mockup-status">✓ Listo para revisar</span>
+          </div>
+          <div class="blister-label">Distribución semanal por toma</div>
+          <div class="blister-grid">
+            <!-- Day headers + slots -->
+            <div class="blister-day">
+              <div class="blister-day-label">LUN</div>
+              <div class="blister-slot slot-am">AM</div>
+              <div class="blister-slot slot-pm">PM</div>
+              <div class="blister-slot slot-noc">NOC</div>
+            </div>
+            <div class="blister-day">
+              <div class="blister-day-label">MAR</div>
+              <div class="blister-slot slot-am">AM</div>
+              <div class="blister-slot slot-pm">PM</div>
+              <div class="blister-slot slot-empty"></div>
+            </div>
+            <div class="blister-day">
+              <div class="blister-day-label">MIÉ</div>
+              <div class="blister-slot slot-am">AM</div>
+              <div class="blister-slot slot-pm">PM</div>
+              <div class="blister-slot slot-noc">NOC</div>
+            </div>
+            <div class="blister-day">
+              <div class="blister-day-label">JUE</div>
+              <div class="blister-slot slot-am">AM</div>
+              <div class="blister-slot slot-empty"></div>
+              <div class="blister-slot slot-empty"></div>
+            </div>
+            <div class="blister-day">
+              <div class="blister-day-label">VIE</div>
+              <div class="blister-slot slot-am">AM</div>
+              <div class="blister-slot slot-pm">PM</div>
+              <div class="blister-slot slot-noc">NOC</div>
+            </div>
+            <div class="blister-day">
+              <div class="blister-day-label">SÁB</div>
+              <div class="blister-slot slot-am">AM</div>
+              <div class="blister-slot slot-pm">PM</div>
+              <div class="blister-slot slot-empty"></div>
+            </div>
+            <div class="blister-day">
+              <div class="blister-day-label">DOM</div>
+              <div class="blister-slot slot-am">AM</div>
+              <div class="blister-slot slot-pm">PM</div>
+              <div class="blister-slot slot-noc">NOC</div>
+            </div>
+          </div>
+          <div class="blister-legend">
+            <div class="legend-item"><span class="legend-dot" style="background:rgba(43,158,110,.5)"></span> Mañana</div>
+            <div class="legend-item"><span class="legend-dot" style="background:rgba(59,130,246,.4)"></span> Tarde</div>
+            <div class="legend-item"><span class="legend-dot" style="background:rgba(168,85,247,.35)"></span> Noche</div>
+          </div>
+          <div class="mockup-recipe">
+            <div class="recipe-icon">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#2B9E6E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/></svg>
+            </div>
+            <div class="recipe-info">
+              <div class="recipe-name">Receta electrónica — R-2024-0891</div>
+              <div class="recipe-detail">Dr. González · 4 medicamentos · Válida</div>
+            </div>
+            <span class="recipe-badge">✓ Validada</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Stats bar -->
+<div class="stats-bar" aria-label="Estadísticas clave">
+  <div class="container">
+    <div class="stats-bar__inner">
+      <div class="stat-item">
+        <div class="stat-number">-70%</div>
+        <div class="stat-label">Tiempo de carga manual</div>
+      </div>
+      <div class="stat-item">
+        <div class="stat-number">100%</div>
+        <div class="stat-label">Validación farmacéutica</div>
+      </div>
+      <div class="stat-item">
+        <div class="stat-number">+95%</div>
+        <div class="stat-label">Precisión en extracción</div>
+      </div>
+      <div class="stat-item">
+        <div class="stat-number">7 días</div>
+        <div class="stat-label">Vista semanal del blíster</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ─── PROBLEMA ─────────────────────────────────────────────────── -->
+<section class="section-problem" id="problema" aria-labelledby="problem-title">
+  <div class="container">
+    <div class="problem__header">
+      <span class="section-label">El problema</span>
+      <h2 class="section-title" id="problem-title">Preparar blísteres hoy es lento, manual y propenso a errores</h2>
+      <p class="section-sub">Las farmacias que gestionan Sistemas Personalizados de Dosificación (SPD) enfrentan cuellos de botella que impactan directamente en la seguridad del paciente.</p>
+    </div>
+    <div class="problems-grid" role="list">
+      <div class="problem-card" role="listitem">
+        <div class="problem-icon" aria-hidden="true">⌨️</div>
+        <h3>Carga manual repetitiva</h3>
+        <p>Cada receta requiere transcribir a mano medicamentos, dosis y horarios. Un proceso que se repite para cada paciente, semana a semana.</p>
+      </div>
+      <div class="problem-card" role="listitem">
+        <div class="problem-icon" aria-hidden="true">⚠️</div>
+        <h3>Riesgo de error humano</h3>
+        <p>Interpretar recetas escritas a mano o en formatos no estandarizados aumenta el riesgo de confundir medicamentos, dosis o frecuencias.</p>
+      </div>
+      <div class="problem-card" role="listitem">
+        <div class="problem-icon" aria-hidden="true">📋</div>
+        <h3>Sin trazabilidad</h3>
+        <p>No queda registro de quién preparó el blíster, cuándo ni con qué receta. Si hay un error, es difícil identificar el origen.</p>
+      </div>
+      <div class="problem-card" role="listitem">
+        <div class="problem-icon" aria-hidden="true">🏥</div>
+        <h3>Pacientes polimedicados</h3>
+        <p>Un paciente con 8 o 10 medicamentos distintos requiere coordinar decenas de tomas por semana. Sin herramientas, gestionar esto es casi imposible.</p>
+      </div>
+      <div class="problem-card" role="listitem">
+        <div class="problem-icon" aria-hidden="true">⏱️</div>
+        <h3>Procesos lentos</h3>
+        <p>El tiempo que el farmacéutico dedica a interpretar y cargar la receta es tiempo que no dedica a atender al paciente ni a tareas de mayor valor clínico.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ─── CÓMO FUNCIONA ─────────────────────────────────────────────── -->
+<section class="section-how" id="como-funciona" aria-labelledby="how-title">
+  <div class="container">
+    <div class="how__header">
+      <span class="section-label">El proceso</span>
+      <h2 class="section-title" id="how-title">Cómo funciona DoseCare</h2>
+      <p class="section-sub" style="margin-top:12px;">Cinco pasos que van desde la receta validada hasta el blíster listo para preparar.</p>
+    </div>
+    <div class="steps-track" role="list">
+      <div class="step-row" role="listitem">
+        <div class="step-aside" aria-hidden="true">
+          <div class="step-number">1</div>
+          <div class="step-line"></div>
+        </div>
+        <div class="step-body">
+          <h3>Ingreso de la receta electrónica validada</h3>
+          <p>DoseCare trabaja con recetas electrónicas o digitales que ya fueron emitidas y validadas por el profesional de salud. No es un sistema de digitalización de papeles: requiere un documento electrónico oficial.</p>
+          <span class="step-tag step-tag-auto">Entrada del sistema</span>
+        </div>
+      </div>
+      <div class="step-row" role="listitem">
+        <div class="step-aside" aria-hidden="true">
+          <div class="step-number active">2</div>
+          <div class="step-line"></div>
+        </div>
+        <div class="step-body">
+          <h3>Extracción automática de datos</h3>
+          <p>El sistema identifica y extrae los medicamentos prescriptos, junto con la dosis, frecuencia y horario de cada uno. Todo sin que el farmacéutico tenga que escribir nada.</p>
+          <span class="step-tag step-tag-auto">Automatizado por DoseCare</span>
+        </div>
+      </div>
+      <div class="step-row" role="listitem">
+        <div class="step-aside" aria-hidden="true">
+          <div class="step-number active">3</div>
+          <div class="step-line"></div>
+        </div>
+        <div class="step-body">
+          <h3>Estructuración de la información</h3>
+          <p>Los datos se organizan en una estructura digital normalizada: qué tomar, a qué hora y qué cantidad. Esto sirve como base para la visualización del blíster.</p>
+          <span class="step-tag step-tag-auto">Automatizado por DoseCare</span>
+        </div>
+      </div>
+      <div class="step-row" role="listitem">
+        <div class="step-aside" aria-hidden="true">
+          <div class="step-number active">4</div>
+          <div class="step-line"></div>
+        </div>
+        <div class="step-body">
+          <h3>Generación del blíster semanal</h3>
+          <p>DoseCare produce una representación visual clara del blíster: cada casillero del día con los medicamentos correspondientes a mañana, tarde y noche. Lista para que el farmacéutico la evalúe.</p>
+          <span class="step-tag step-tag-auto">Propuesta generada por DoseCare</span>
+        </div>
+      </div>
+      <div class="step-row" role="listitem">
+        <div class="step-aside" aria-hidden="true">
+          <div class="step-number" style="background:var(--green)">5</div>
+          <div class="step-line"></div>
+        </div>
+        <div class="step-body">
+          <h3>Revisión y aprobación del farmacéutico</h3>
+          <p>El farmacéutico revisa la propuesta, puede realizar correcciones y da la aprobación final. Sin esta validación, la preparación no avanza. El profesional siempre tiene la última palabra.</p>
+          <span class="step-tag step-tag-human">Validación humana obligatoria</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ─── FUNCIONALIDADES ───────────────────────────────────────────── -->
+<section class="section-features" id="funcionalidades" aria-labelledby="features-title">
+  <div class="container">
+    <div class="features__header">
+      <span class="section-label">Funcionalidades</span>
+      <h2 class="section-title" id="features-title">Todo lo que DoseCare hace por tu farmacia</h2>
+      <p class="section-sub" style="margin-top:12px;">Herramientas concretas que reducen la carga operativa y mejoran la seguridad en la preparación.</p>
+    </div>
+    <div class="features-grid" role="list">
+      <div class="feature-card" role="listitem">
+        <div class="feature-icon" aria-hidden="true">📄</div>
+        <h3>Lectura de recetas electrónicas</h3>
+        <p>Compatible con recetas electrónicas o digitales oficiales. No requiere carga manual de datos del médico ni del paciente.</p>
+      </div>
+      <div class="feature-card" role="listitem">
+        <div class="feature-icon" aria-hidden="true">💊</div>
+        <h3>Extracción de medicamentos y posología</h3>
+        <p>Identifica automáticamente cada medicamento, su dosis, frecuencia y horario de administración directamente desde la receta.</p>
+      </div>
+      <div class="feature-card" role="listitem">
+        <div class="feature-icon" aria-hidden="true">🗂️</div>
+        <h3>Datos estructurados</h3>
+        <p>Transforma la información de la receta en datos normalizados, listos para ser usados en la preparación y en reportes.</p>
+      </div>
+      <div class="feature-card" role="listitem">
+        <div class="feature-icon" aria-hidden="true">📦</div>
+        <h3>Visualización del blíster semanal</h3>
+        <p>Genera una representación gráfica del blíster con cada casillero completado por horario y día de la semana.</p>
+      </div>
+      <div class="feature-card" role="listitem">
+        <div class="feature-icon" aria-hidden="true">✅</div>
+        <h3>Validación farmacéutica obligatoria</h3>
+        <p>La preparación no puede avanzar sin que el farmacéutico revise y apruebe explícitamente la propuesta generada.</p>
+      </div>
+      <div class="feature-card" role="listitem">
+        <div class="feature-icon" aria-hidden="true">🔍</div>
+        <h3>Trazabilidad de acciones</h3>
+        <p>Registro de qué receta se procesó, quién validó la preparación y cuándo. Ideal para auditorías y control de calidad.</p>
+      </div>
+      <div class="feature-card" role="listitem">
+        <div class="feature-icon" aria-hidden="true">👥</div>
+        <h3>Gestión de pacientes</h3>
+        <p>Organización centralizada de pacientes y sus tratamientos activos. Especialmente útil para pacientes crónicos o polimedicados.</p>
+      </div>
+      <div class="feature-card" role="listitem">
+        <div class="feature-icon" aria-hidden="true">📉</div>
+        <h3>Reducción de errores de medicación</h3>
+        <p>Al automatizar la interpretación y estandarizar el proceso, se eliminan los errores típicos de la transcripción manual.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ─── BENEFICIOS ───────────────────────────────────────────────── -->
+<section class="section-benefits" id="beneficios" aria-labelledby="benefits-title">
+  <div class="container">
+    <div class="benefits__header">
+      <span class="section-label" style="background:rgba(43,158,110,.2);color:var(--green-light)">Beneficios</span>
+      <h2 class="section-title" id="benefits-title">Resultados concretos para cada actor</h2>
+      <p class="section-sub">DoseCare beneficia a toda la cadena: la farmacia gana eficiencia, el paciente gana seguridad y las instituciones ganan control.</p>
+    </div>
+    <div class="benefits-tabs" role="tablist" aria-label="Tipo de beneficiario">
+      <button class="benefit-tab active" role="tab" aria-selected="true" data-panel="farmacias">Farmacias y farmacéuticos</button>
+      <button class="benefit-tab" role="tab" aria-selected="false" data-panel="pacientes">Pacientes</button>
+      <button class="benefit-tab" role="tab" aria-selected="false" data-panel="instituciones">Obras sociales e instituciones</button>
+    </div>
+
+    <div class="benefit-panel active" id="panel-farmacias" role="tabpanel">
+      <div class="benefit-item">
+        <div class="benefit-check"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg></div>
+        <div><h4>Menos carga manual</h4><p>El farmacéutico deja de transcribir recetas a mano. El sistema extrae los datos y prepara la propuesta automáticamente.</p></div>
+      </div>
+      <div class="benefit-item">
+        <div class="benefit-check"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg></div>
+        <div><h4>Mayor eficiencia operativa</h4><p>Preparar un blíster pasa de ser un proceso de minutos a una revisión rápida y documentada.</p></div>
+      </div>
+      <div class="benefit-item">
+        <div class="benefit-check"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg></div>
+        <div><h4>Organización centralizada</h4><p>Todos los pacientes, sus recetas y sus preparaciones en un solo lugar. Sin papeles ni planillas externas.</p></div>
+      </div>
+      <div class="benefit-item">
+        <div class="benefit-check"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg></div>
+        <div><h4>Trazabilidad completa</h4><p>Cada preparación queda registrada con fecha, responsable y receta de origen. Cumplimiento y auditoría simplificados.</p></div>
+      </div>
+    </div>
+
+    <div class="benefit-panel" id="panel-pacientes" role="tabpanel">
+      <div class="benefit-item">
+        <div class="benefit-check"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg></div>
+        <div><h4>Mayor seguridad</h4><p>El blíster se prepara con información extraída directamente de la receta validada, reduciendo la posibilidad de errores en la medicación.</p></div>
+      </div>
+      <div class="benefit-item">
+        <div class="benefit-check"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg></div>
+        <div><h4>Mejor adherencia al tratamiento</h4><p>El blíster organizado por día y franja horaria facilita que el paciente tome sus medicamentos correctamente y no omita ninguna toma.</p></div>
+      </div>
+      <div class="benefit-item">
+        <div class="benefit-check"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg></div>
+        <div><h4>Menos errores y olvidos</h4><p>Una presentación visual clara y ordenada del tratamiento semanal reduce drásticamente los olvidos y las confusiones entre medicamentos.</p></div>
+      </div>
+    </div>
+
+    <div class="benefit-panel" id="panel-instituciones" role="tabpanel">
+      <div class="benefit-item">
+        <div class="benefit-check"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg></div>
+        <div><h4>Mayor control del proceso</h4><p>Las obras sociales e instituciones pueden auditar el proceso de preparación gracias al registro de trazabilidad de cada blíster.</p></div>
+      </div>
+      <div class="benefit-item">
+        <div class="benefit-check"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg></div>
+        <div><h4>Reducción de errores de medicación</h4><p>Menos errores en la preparación se traducen en menores complicaciones clínicas y costos asociados a medicación incorrecta.</p></div>
+      </div>
+      <div class="benefit-item">
+        <div class="benefit-check"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg></div>
+        <div><h4>Gestión de pacientes crónicos</h4><p>Para pacientes con múltiples tratamientos activos, DoseCare organiza y escala la preparación sin aumentar proporcionalmente la carga de trabajo.</p></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ─── SEGURIDAD ────────────────────────────────────────────────── -->
+<section class="section-security" id="seguridad" aria-labelledby="security-title">
+  <div class="container">
+    <div class="security__inner">
+      <div class="security__text">
+        <span class="section-label">Seguridad y profesionalismo</span>
+        <h2 class="section-title" id="security-title">Una herramienta de asistencia, no un reemplazo profesional</h2>
+        <p class="section-sub">DoseCare automatiza la parte operativa del proceso. La decisión clínica siempre es del farmacéutico.</p>
+        <div class="disclaimer-box" role="note">
+          <p>"DoseCare automatiza la interpretación inicial de la receta y la generación visual del blíster, pero la validación final siempre queda en manos del farmacéutico."</p>
+        </div>
+        <div class="security-pillars" style="margin-top:28px;">
+          <div class="pillar">
+            <div class="pillar-icon" aria-hidden="true">🔐</div>
+            <h4>Control de acceso</h4>
+            <p>Cada usuario tiene rol y permisos definidos. Solo el farmacéutico puede aprobar preparaciones.</p>
+          </div>
+          <div class="pillar">
+            <div class="pillar-icon" aria-hidden="true">📝</div>
+            <h4>Trazabilidad</h4>
+            <p>Registro de cada acción: quién, cuándo y con qué receta.</p>
+          </div>
+          <div class="pillar">
+            <div class="pillar-icon" aria-hidden="true">👨‍⚕️</div>
+            <h4>Revisión farmacéutica</h4>
+            <p>Sin aprobación del farmacéutico, la preparación no avanza. Es un requerimiento del flujo.</p>
+          </div>
+          <div class="pillar">
+            <div class="pillar-icon" aria-hidden="true">📋</div>
+            <h4>Recetas válidas</h4>
+            <p>Solo trabaja con recetas electrónicas o digitales oficialmente emitidas, no con fotos informales.</p>
+          </div>
+        </div>
+      </div>
+      <div class="security__visual" aria-hidden="true">
+        <div style="font-size:12px;font-weight:700;color:var(--gray-500);letter-spacing:.08em;text-transform:uppercase;margin-bottom:20px;">Flujo de validación</div>
+        <div class="flow-steps">
+          <div class="flow-step">
+            <div class="flow-step-num">1</div>
+            <div class="flow-step-content"><h5>Receta ingresa al sistema</h5><span>Electrónica · Validada · Oficial</span></div>
+            <span class="flow-step-badge badge-auto">Sistema</span>
+          </div>
+          <div class="flow-step">
+            <div class="flow-step-num">2</div>
+            <div class="flow-step-content"><h5>Extracción automática</h5><span>Medicamentos · Dosis · Horarios</span></div>
+            <span class="flow-step-badge badge-auto">DoseCare</span>
+          </div>
+          <div class="flow-step">
+            <div class="flow-step-num">3</div>
+            <div class="flow-step-content"><h5>Propuesta de blíster</h5><span>Visual · Semanal · Revisable</span></div>
+            <span class="flow-step-badge badge-auto">DoseCare</span>
+          </div>
+          <div class="flow-step" style="border-color:var(--green);background:var(--green-bg);">
+            <div class="flow-step-num green-bg">4</div>
+            <div class="flow-step-content"><h5>Revisión del farmacéutico</h5><span>Corrección · Aprobación final</span></div>
+            <span class="flow-step-badge badge-human">Farmacéutico</span>
+          </div>
+          <div class="flow-step" style="background:var(--navy);border-color:var(--navy);">
+            <div class="flow-step-num" style="background:rgba(255,255,255,.15);">5</div>
+            <div class="flow-step-content">
+              <h5 style="color:var(--white);">Preparación autorizada</h5>
+              <span style="color:rgba(255,255,255,.5)">Registro · Trazabilidad · Listo</span>
+            </div>
+            <span class="flow-step-badge" style="background:rgba(43,158,110,.25);color:var(--green-light)">✓ OK</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ─── DEMO FORM ─────────────────────────────────────────────────── -->
+<section class="section-demo" id="demo" aria-labelledby="demo-title">
+  <div class="container">
+    <div class="demo__inner">
+      <div class="demo__left">
+        <span class="section-label">Solicitar demo</span>
+        <h2 class="section-title" id="demo-title">Vea DoseCare funcionando con sus propios datos</h2>
+        <p class="section-sub">La demo es gratuita y sin compromisos. Le mostramos el flujo completo adaptado al contexto de su farmacia o institución.</p>
+        <div class="demo-value-list">
+          <div class="demo-value-item">
+            <div class="demo-value-icon" aria-hidden="true">🕐</div>
+            <p>Sesión de 30 minutos con el equipo de DoseCare.</p>
+          </div>
+          <div class="demo-value-item">
+            <div class="demo-value-icon" aria-hidden="true">💊</div>
+            <p>Demostración del flujo completo desde receta hasta blíster.</p>
+          </div>
+          <div class="demo-value-item">
+            <div class="demo-value-icon" aria-hidden="true">📊</div>
+            <p>Análisis del impacto estimado para su volumen de pacientes.</p>
+          </div>
+          <div class="demo-value-item">
+            <div class="demo-value-icon" aria-hidden="true">🤝</div>
+            <p>Sin contratos ni instalaciones requeridas para ver la demo.</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="form-card">
+        <h3>Solicitar una demo</h3>
+        <p>Complete el formulario y nos ponemos en contacto en menos de 24 horas.</p>
+        <form id="demo-form" novalidate aria-label="Formulario de solicitud de demo">
+          <div class="form-row">
+            <div class="form-group">
+              <label for="nombre">Nombre y apellido <span aria-hidden="true" style="color:var(--green)">*</span></label>
+              <input type="text" id="nombre" name="nombre" placeholder="Ej: María González" autocomplete="name" required />
+            </div>
+            <div class="form-group">
+              <label for="institucion">Farmacia / empresa / institución <span aria-hidden="true" style="color:var(--green)">*</span></label>
+              <input type="text" id="institucion" name="institucion" placeholder="Ej: Farmacia Central" required />
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label for="email">Correo electrónico <span aria-hidden="true" style="color:var(--green)">*</span></label>
+              <input type="email" id="email" name="email" placeholder="correo@farmacia.com" autocomplete="email" required />
+            </div>
+            <div class="form-group">
+              <label for="telefono">Teléfono o WhatsApp</label>
+              <input type="tel" id="telefono" name="telefono" placeholder="+54 11 0000 0000" autocomplete="tel" />
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label for="tipo">Tipo de institución <span aria-hidden="true" style="color:var(--green)">*</span></label>
+              <select id="tipo" name="tipo" required>
+                <option value="" disabled selected>Seleccioná una opción</option>
+                <option value="farmacia">Farmacia</option>
+                <option value="obra_social">Obra social</option>
+                <option value="hospital">Hospital / clínica</option>
+                <option value="geriátrico">Geriátrico / residencia</option>
+                <option value="empresa">Empresa privada</option>
+                <option value="otro">Otro</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label for="volumen">Pacientes o blísteres por semana</label>
+              <select id="volumen" name="volumen">
+                <option value="" disabled selected>Seleccioná un rango</option>
+                <option value="1-20">1 a 20</option>
+                <option value="21-50">21 a 50</option>
+                <option value="51-100">51 a 100</option>
+                <option value="100+">Más de 100</option>
+              </select>
+            </div>
+          </div>
+          <div class="form-group">
+            <label for="comentario">Comentario adicional</label>
+            <textarea id="comentario" name="comentario" placeholder="Contanos brevemente su situación actual, qué les gustaría mejorar o cualquier consulta..."></textarea>
+          </div>
+          <button type="submit" class="btn-primary form-submit">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+            Solicitar demo
+          </button>
+        </form>
+        <div id="form-success" style="display:none;text-align:center;padding:24px 0;">
+          <div style="font-size:36px;margin-bottom:12px;" aria-hidden="true">✅</div>
+          <h4 style="font-family:var(--font-display);font-size:18px;color:var(--navy);margin-bottom:8px;">¡Solicitud recibida!</h4>
+          <p style="font-size:14px;color:var(--gray-500);">Nos ponemos en contacto en menos de 24 horas hábiles.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ─── FOOTER ───────────────────────────────────────────────────── -->
+<footer class="footer" role="contentinfo">
+  <div class="container">
+    <div class="footer__top">
+      <div class="footer__brand">
+        <a href="#" class="logo" aria-label="DoseCare inicio">
+          <span class="logo__dot"></span>DoseCare
+        </a>
+        <p>Automatización del proceso de preparación de Sistemas Personalizados de Dosificación para farmacias, obras sociales e instituciones de salud.</p>
+      </div>
+      <div class="footer__col">
+        <h4>Producto</h4>
+        <ul>
+          <li><a href="#como-funciona">Cómo funciona</a></li>
+          <li><a href="#funcionalidades">Funcionalidades</a></li>
+          <li><a href="#beneficios">Beneficios</a></li>
+          <li><a href="#seguridad">Seguridad y validación</a></li>
+        </ul>
+      </div>
+      <div class="footer__col">
+        <h4>Contacto</h4>
+        <ul>
+          <li><a href="#demo">Solicitar demo</a></li>
+          <li><a href="#">Para farmacias</a></li>
+          <li><a href="#">Para obras sociales</a></li>
+          <li><a href="#">Para instituciones</a></li>
+        </ul>
+      </div>
+    </div>
+    <div class="footer__bottom">
+      <p class="footer__legal">
+        ⚠️ La validación farmacéutica es obligatoria antes de la preparación final del blíster. DoseCare es una herramienta de asistencia que no reemplaza el criterio profesional del farmacéutico ni la responsabilidad legal del mismo sobre la preparación.
+      </p>
+      <p class="footer__copy">© 2025 DoseCare. Todos los derechos reservados.</p>
+    </div>
+  </div>
+</footer>
+
+<!-- ─── JAVASCRIPT ───────────────────────────────────────────────── -->
+<script>
+  // Hamburger / mobile menu
+  const hamburgerBtn = document.getElementById('hamburger-btn');
+  const mobileMenu   = document.getElementById('mobile-menu');
+  const closeBtn     = document.getElementById('mobile-close-btn');
+  const mobileLinks  = document.querySelectorAll('.mobile-nav-link');
+
+  function openMenu() {
+    mobileMenu.classList.add('open');
+    hamburgerBtn.setAttribute('aria-expanded', 'true');
+    document.body.style.overflow = 'hidden';
+  }
+  function closeMenu() {
+    mobileMenu.classList.remove('open');
+    hamburgerBtn.setAttribute('aria-expanded', 'false');
+    document.body.style.overflow = '';
+  }
+  hamburgerBtn.addEventListener('click', openMenu);
+  closeBtn.addEventListener('click', closeMenu);
+  mobileLinks.forEach(l => l.addEventListener('click', closeMenu));
+
+  // Benefits tabs
+  const tabs   = document.querySelectorAll('.benefit-tab');
+  const panels = document.querySelectorAll('.benefit-panel');
+
+  tabs.forEach(tab => {
+    tab.addEventListener('click', () => {
+      tabs.forEach(t => { t.classList.remove('active'); t.setAttribute('aria-selected','false'); });
+      panels.forEach(p => p.classList.remove('active'));
+      tab.classList.add('active');
+      tab.setAttribute('aria-selected','true');
+      const panelId = 'panel-' + tab.dataset.panel;
+      document.getElementById(panelId).classList.add('active');
+    });
+  });
+
+  // Scroll-reveal (IntersectionObserver)
+  const revealEls = document.querySelectorAll(
+    '.problem-card, .feature-card, .step-row, .benefit-item, .pillar, .flow-step'
+  );
+  const io = new IntersectionObserver((entries) => {
+    entries.forEach(entry => {
+      if (entry.isIntersecting) {
+        entry.target.style.opacity = '1';
+        entry.target.style.transform = 'translateY(0)';
+        io.unobserve(entry.target);
+      }
+    });
+  }, { threshold: 0.1 });
+
+  revealEls.forEach((el, i) => {
+    el.style.opacity = '0';
+    el.style.transform = 'translateY(16px)';
+    el.style.transition = `opacity .4s ease ${i * 40}ms, transform .4s ease ${i * 40}ms`;
+    // Respect reduced motion
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      el.style.opacity = '1';
+      el.style.transform = 'none';
+      el.style.transition = 'none';
+    } else {
+      io.observe(el);
+    }
+  });
+
+  // Demo form
+  const form        = document.getElementById('demo-form');
+  const formSuccess = document.getElementById('form-success');
+
+  form.addEventListener('submit', (e) => {
+    e.preventDefault();
+    // Basic validation
+    const required = form.querySelectorAll('[required]');
+    let valid = true;
+    required.forEach(field => {
+      field.style.borderColor = '';
+      if (!field.value.trim()) {
+        field.style.borderColor = '#EF4444';
+        valid = false;
+      }
+    });
+    if (!valid) {
+      const first = form.querySelector('[required]:not([value])') ||
+                    Array.from(required).find(f => !f.value.trim());
+      if (first) first.focus();
+      return;
+    }
+    // Simulate submission
+    const btn = form.querySelector('.form-submit');
+    btn.textContent = 'Enviando…';
+    btn.disabled = true;
+    setTimeout(() => {
+      form.style.display = 'none';
+      formSuccess.style.display = 'block';
+    }, 1000);
+  });
+
+  // Reset field error color on input
+  form.querySelectorAll('input, select, textarea').forEach(field => {
+    field.addEventListener('input', () => { field.style.borderColor = ''; });
+  });
+</script>
+</body>
+</html>
+
